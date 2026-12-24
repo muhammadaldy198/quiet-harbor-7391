@@ -94,26 +94,11 @@ def solve_one(universe, subsets):
         by_size = size_bound[uncovered.bit_count()]
         return packing if packing > by_size else by_size
 
-    # Greedy cover: an upper bound on the optimum.
-    uncovered = full
-    upper = 0
-    while uncovered:
-        best_gain = 0
-        best_mask = 0
-        for mask in masks:
-            gain = (mask & uncovered).bit_count()
-            if gain > best_gain:
-                best_gain = gain
-                best_mask = mask
-        uncovered &= ~best_mask
-        upper += 1
-
     bound = lower_bound(full)
-    if bound >= upper:
-        return upper
 
-    # A narrow beam search usually closes the gap to the optimum, which
-    # leaves the exact search only the proof that one fewer cannot work.
+    # A narrow beam search finds a cover at or near the optimum; that
+    # depth is the upper bound the exact search then proves against.
+    upper = 99
     if upper - bound > 1:
         states = {full}
         depth = 0
