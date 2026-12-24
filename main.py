@@ -21,7 +21,7 @@ def solve_one(universe, subsets):
 
     # Deduplicate, drop empty subsets, and keep only maximal ones: a subset
     # contained in another is never needed in a minimum cover.
-    masks = sorted({m for m in subsets if m}, key=int.bit_count, reverse=True)
+    masks = sorted({m for m in subsets if m}, key=lambda m: -m.bit_count())
     maximal = []
     for mask in masks:
         for kept in maximal:
@@ -44,16 +44,10 @@ def solve_one(universe, subsets):
     position = [0] * universe
     for index, element in enumerate(order):
         position[element] = index
-    relabelled = []
-    for mask in masks:
-        moved = 0
-        rest = mask
-        while rest:
-            bit = rest & -rest
-            moved |= 1 << position[bit.bit_length() - 1]
-            rest ^= bit
-        relabelled.append(moved)
-    masks = relabelled
+    masks = [
+        sum(1 << position[e] for e in range(universe) if mask >> e & 1)
+        for mask in masks
+    ]
 
     # conflict[e]: elements sharing some subset with e (for packing bound).
     # containing[e]: subsets that cover e (branch candidates).
@@ -69,7 +63,7 @@ def solve_one(universe, subsets):
             containing[element].append(mask)
     for candidates in containing:
         # Ascending size: the search stack pops the largest candidate first.
-        candidates.sort(key=int.bit_count)
+        candidates.sort(key=lambda m: m.bit_count())
 
     # size_bound[pop]: fewest subsets whose sizes can add up to pop.
     prefix = [0]
@@ -128,8 +122,8 @@ def solve_one(universe, subsets):
             depth += 1
             if 0 in following:
                 break
-            if len(following) > 45:
-                following = set(sorted(following, key=int.bit_count)[:45])
+            if len(following) > 35:
+                following = set(sorted(following, key=int.bit_count)[:35])
             states = following
         if depth < upper:
             upper = depth
@@ -137,12 +131,17 @@ def solve_one(universe, subsets):
             return upper
 
     # Iterative deepening: can the universe be covered with k subsets?
+    # failed[mask] is the largest remaining budget already proven too
+    # small for that uncovered mask, kept across limits.
+    failed = {}
     for limit in range(bound, upper):
         seen = {}
         # State packs the uncovered mask and the depth in one integer.
         stack = [full]
+        push = stack.append
+        pop = stack.pop
         while stack:
-            state = stack.pop()
+            state = pop()
             uncovered = state & full
             depth = state >> 40
             if not uncovered:
@@ -161,10 +160,16 @@ def solve_one(universe, subsets):
             if previous is not None and previous <= depth:
                 continue
             seen[uncovered] = depth
+            if failed.get(uncovered, -1) >= limit - depth:
+                continue
             element = (uncovered & -uncovered).bit_length() - 1
             child_depth = (depth + 1) << 40
             for mask in containing[element]:
-                stack.append((uncovered & ~mask) | child_depth)
+                push((uncovered & ~mask) | child_depth)
+        for state_mask, state_depth in seen.items():
+            remaining = limit - state_depth
+            if remaining > failed.get(state_mask, -1):
+                failed[state_mask] = remaining
     return upper
 
 
@@ -184,9 +189,9 @@ def main():
             size = numbers[index]
             index += 1
             mask = 0
-            for element in numbers[index:index + size]:
-                mask |= 1 << element
-            index += size
+            for _ in range(size):
+                mask |= 1 << numbers[index]
+                index += 1
             subsets.append(mask)
         answers.append(str(solve_one(universe, subsets)))
     stem = name[:-3] if name.endswith(".in") else name
