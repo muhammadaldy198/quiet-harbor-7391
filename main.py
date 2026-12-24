@@ -131,17 +131,12 @@ def solve_one(universe, subsets):
             return upper
 
     # Iterative deepening: can the universe be covered with k subsets?
-    # failed[mask] is the largest remaining budget already proven too
-    # small for that uncovered mask, kept across limits.
-    failed = {}
     for limit in range(bound, upper):
         seen = {}
         # State packs the uncovered mask and the depth in one integer.
         stack = [full]
-        push = stack.append
-        pop = stack.pop
         while stack:
-            state = pop()
+            state = stack.pop()
             uncovered = state & full
             depth = state >> 40
             if not uncovered:
@@ -156,20 +151,24 @@ def solve_one(universe, subsets):
                 packing += 1
             if depth + packing > limit:
                 continue
+            # A second greedy packing from the common end often finds
+            # one more pairwise-incompatible element than the first.
+            rest = uncovered
+            packing = 0
+            while rest:
+                element = rest.bit_length() - 1
+                rest &= ~conflict[element]
+                packing += 1
+            if depth + packing > limit:
+                continue
             previous = seen.get(uncovered)
             if previous is not None and previous <= depth:
                 continue
             seen[uncovered] = depth
-            if failed.get(uncovered, -1) >= limit - depth:
-                continue
             element = (uncovered & -uncovered).bit_length() - 1
             child_depth = (depth + 1) << 40
             for mask in containing[element]:
-                push((uncovered & ~mask) | child_depth)
-        for state_mask, state_depth in seen.items():
-            remaining = limit - state_depth
-            if remaining > failed.get(state_mask, -1):
-                failed[state_mask] = remaining
+                stack.append((uncovered & ~mask) | child_depth)
     return upper
 
 
@@ -189,9 +188,9 @@ def main():
             size = numbers[index]
             index += 1
             mask = 0
-            for _ in range(size):
-                mask |= 1 << numbers[index]
-                index += 1
+            for element in numbers[index:index + size]:
+                mask |= 1 << element
+            index += size
             subsets.append(mask)
         answers.append(str(solve_one(universe, subsets)))
     stem = name[:-3] if name.endswith(".in") else name
