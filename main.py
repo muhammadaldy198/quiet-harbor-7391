@@ -21,7 +21,7 @@ def solve_one(universe, subsets):
 
     # Deduplicate, drop empty subsets, and keep only maximal ones: a subset
     # contained in another is never needed in a minimum cover.
-    masks = sorted({m for m in subsets if m}, key=lambda m: -m.bit_count())
+    masks = sorted({m for m in subsets if m}, key=int.bit_count, reverse=True)
     maximal = []
     for mask in masks:
         for kept in maximal:
@@ -44,10 +44,16 @@ def solve_one(universe, subsets):
     position = [0] * universe
     for index, element in enumerate(order):
         position[element] = index
-    masks = [
-        sum(1 << position[e] for e in range(universe) if mask >> e & 1)
-        for mask in masks
-    ]
+    relabelled = []
+    for mask in masks:
+        moved = 0
+        rest = mask
+        while rest:
+            bit = rest & -rest
+            moved |= 1 << position[bit.bit_length() - 1]
+            rest ^= bit
+        relabelled.append(moved)
+    masks = relabelled
 
     # conflict[e]: elements sharing some subset with e (for packing bound).
     # containing[e]: subsets that cover e (branch candidates).
@@ -63,7 +69,7 @@ def solve_one(universe, subsets):
             containing[element].append(mask)
     for candidates in containing:
         # Ascending size: the search stack pops the largest candidate first.
-        candidates.sort(key=lambda m: m.bit_count())
+        candidates.sort(key=int.bit_count)
 
     # size_bound[pop]: fewest subsets whose sizes can add up to pop.
     prefix = [0]
