@@ -106,6 +106,30 @@ def solve_one(universe, subsets):
     if bound >= upper:
         return upper
 
+    # A narrow beam search usually closes the gap to the optimum, which
+    # leaves the exact search only the proof that one fewer cannot work.
+    if upper - bound > 1:
+        states = {full}
+        depth = 0
+        while True:
+            if 0 in states:
+                break
+            following = set()
+            for uncovered in states:
+                element = (uncovered & -uncovered).bit_length() - 1
+                for mask in containing[element]:
+                    following.add(uncovered & ~mask)
+            depth += 1
+            if 0 in following:
+                break
+            if len(following) > 35:
+                following = set(sorted(following, key=int.bit_count)[:35])
+            states = following
+        if depth < upper:
+            upper = depth
+        if bound >= upper:
+            return upper
+
     # Iterative deepening: can the universe be covered with k subsets?
     for limit in range(bound, upper):
         seen = {}
