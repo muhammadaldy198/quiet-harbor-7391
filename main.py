@@ -122,54 +122,58 @@ def solve_one(universe, subsets):
             depth += 1
             if 0 in following:
                 break
-            if len(following) > 35:
-                following = set(sorted(following, key=int.bit_count)[:35])
+            if len(following) > 30:
+                following = set(sorted(following, key=int.bit_count)[:30])
             states = following
         if depth < upper:
             upper = depth
         if bound >= upper:
             return upper
 
-    # Iterative deepening: can the universe be covered with k subsets?
-    for limit in range(bound, upper):
-        seen = {}
-        # State packs the uncovered mask and the depth in one integer.
-        stack = [full]
-        while stack:
-            state = stack.pop()
-            uncovered = state & full
-            depth = state >> 40
-            if not uncovered:
-                return limit
-            if depth + size_bound[uncovered.bit_count()] > limit:
-                continue
-            rest = uncovered
-            packing = 0
-            while rest:
-                element = (rest & -rest).bit_length() - 1
-                rest &= ~conflict[element]
-                packing += 1
-            if depth + packing > limit:
-                continue
-            # A second greedy packing from the common end often finds
-            # one more pairwise-incompatible element than the first.
-            rest = uncovered
-            packing = 0
-            while rest:
-                element = rest.bit_length() - 1
-                rest &= ~conflict[element]
-                packing += 1
-            if depth + packing > limit:
-                continue
-            previous = seen.get(uncovered)
-            if previous is not None and previous <= depth:
-                continue
-            seen[uncovered] = depth
-            element = (uncovered & -uncovered).bit_length() - 1
-            child_depth = (depth + 1) << 40
-            for mask in containing[element]:
-                stack.append((uncovered & ~mask) | child_depth)
-    return upper
+    # Branch and bound from the beam upper bound downwards: a branch
+    # dies when its depth plus a lower bound cannot beat the best
+    # cover found so far.
+    best = upper
+    seen = {}
+    # State packs the uncovered mask and the depth in one integer.
+    stack = [full]
+    while stack:
+        state = stack.pop()
+        uncovered = state & full
+        depth = state >> 40
+        if not uncovered:
+            if depth < best:
+                best = depth
+            continue
+        if depth + size_bound[uncovered.bit_count()] >= best:
+            continue
+        rest = uncovered
+        packing = 0
+        while rest:
+            element = (rest & -rest).bit_length() - 1
+            rest &= ~conflict[element]
+            packing += 1
+        if depth + packing >= best:
+            continue
+        # A second greedy packing from the common end often finds
+        # one more pairwise-incompatible element than the first.
+        rest = uncovered
+        packing = 0
+        while rest:
+            element = rest.bit_length() - 1
+            rest &= ~conflict[element]
+            packing += 1
+        if depth + packing >= best:
+            continue
+        previous = seen.get(uncovered)
+        if previous is not None and previous <= depth:
+            continue
+        seen[uncovered] = depth
+        element = (uncovered & -uncovered).bit_length() - 1
+        child_depth = (depth + 1) << 40
+        for mask in containing[element]:
+            stack.append((uncovered & ~mask) | child_depth)
+    return best
 
 
 def main():
