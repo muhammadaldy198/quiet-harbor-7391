@@ -147,15 +147,17 @@ def solve_one(universe, subsets):
         if depth + packing >= best:
             continue
         # A second greedy packing from the common end often finds
-        # one more pairwise-incompatible element than the first.
-        rest = uncovered
-        packing = 0
-        while rest:
-            element = rest.bit_length() - 1
-            rest &= ~conflict[element]
-            packing += 1
-        if depth + packing >= best:
-            continue
+        # one more pairwise-incompatible element than the first,
+        # but only pays when the first packing is already close.
+        if depth + packing >= best - 1:
+            rest = uncovered
+            packing = 0
+            while rest:
+                element = rest.bit_length() - 1
+                rest &= ~conflict[element]
+                packing += 1
+            if depth + packing >= best:
+                continue
         previous = seen.get(uncovered)
         if previous is not None and previous <= depth:
             continue
